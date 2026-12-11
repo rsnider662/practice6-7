@@ -1,23 +1,30 @@
 import { useState, useEffect } from 'react';
-import { createSimulation } from './Simulation';
-import { tickSimulation } from './Simulation';
-import { calculateFinance } from './Simulation';
+import { createSimulation, tickSimulation, calculateFinance } from './Simulation';
 
-const initialSpotsCount = 3;
-const maxSpots = 10;
+const minAnalysisSpots = 3;
+const maxAnalysisSpots = 10;
 
-function createAnalysisSimulations() {
+function settingsWithSpots(settings, spotsCount) {
+  return { ...settings, spotsCount: spotsCount };
+}
+
+function createAnalysisSimulations(settings) {
   const list = [];
-  for (let spotCount = initialSpotsCount; spotCount <= maxSpots; spotCount++) {
-    list.push(createSimulation(spotCount));
+  for (let spotCount = minAnalysisSpots; spotCount <= maxAnalysisSpots; spotCount++) {
+    list.push(createSimulation(settingsWithSpots(settings, spotCount)));
   }
   return list;
 }
 
-export default function Analysis() {
-  const [simulations, setSimulations] = useState(createAnalysisSimulations);
+export default function Analysis({ settings }) {
+  const [simulations, setSimulations] = useState(() => createAnalysisSimulations(settings));
+
+  const finished = simulations[0].finished;
 
   useEffect(() => {
+    if (finished) {
+      return;
+    }
     const timerId = setInterval(() => {
       setSimulations((previous) => {
         const next = [];
@@ -28,7 +35,7 @@ export default function Analysis() {
       });
     }, 1000);
     return () => clearInterval(timerId);
-  }, []);
+  }, [finished]);
 
   const elapsedTime = simulations[0].time;
 
@@ -45,9 +52,10 @@ export default function Analysis() {
   for (const simulation of simulations) {
     const finance = calculateFinance(simulation);
     results.push({
-      spotCount: simulation.spots.length,
+      spotCount: simulation.settings.spotsCount,
       served: simulation.served,
-      refused: simulation.refused,
+      refusedEntry: simulation.refusedEntry,
+      leftAfterWait: simulation.leftAfterWait,
       occupancy: finance.occupancy,
       income: finance.income,
       costs: finance.costs,
@@ -75,7 +83,8 @@ export default function Analysis() {
           <tr>
             <th>Мест</th>
             <th>Обслужено</th>
-            <th>Отказов</th>
+            <th>Отказов при въезде</th>
+            <th>Ушли из очереди</th>
             <th>Загруженность</th>
             <th>Доход</th>
             <th>Затраты</th>
@@ -88,7 +97,8 @@ export default function Analysis() {
               <tr key={result.spotCount}>
                 <td>{result.spotCount}</td>
                 <td>{result.served}</td>
-                <td>{result.refused}</td>
+                <td>{result.refusedEntry}</td>
+                <td>{result.leftAfterWait}</td>
                 <td>{result.occupancy.toFixed(1)}%</td>
                 <td>{result.income}</td>
                 <td>{result.costs}</td>
